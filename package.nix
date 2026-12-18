@@ -36,6 +36,7 @@
   systemdLibs,
   libseccomp,
   libcap_ng,
+  libsecret,
 }:
 
 stdenvNoCC.mkDerivation (finalAttrs: {
@@ -88,6 +89,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     libseccomp
     libcap_ng
     systemdLibs # libudev.so.1
+    libsecret # dlopened by Chromium to reach the Secret Service keyring
   ];
 
   dontConfigure = true;
@@ -111,6 +113,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     cp -r usr/share/icons $out/share/
     cp -r usr/share/applications $out/share/
 
+    # --password-store: Electron picks the secret backend from
+    # XDG_CURRENT_DESKTOP and falls back to plaintext on desktops it does not
+    # know (COSMIC, niri, ...), even with a Secret Service running.
     # Chromium-SUID-Sandbox funktioniert im Nix-Store nicht (kein setuid).
     makeWrapper "$out/lib/claude-desktop/claude-desktop" "$out/bin/claude-desktop" \
       --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath finalAttrs.buildInputs}" \
@@ -118,7 +123,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --add-flags "--enable-features=UseOzonePlatform,WaylandWindowDecorations" \
       --add-flags "--ozone-platform=wayland" \
       --add-flags "--enable-wayland-ime" \
-      --add-flags "--wayland-text-input-version=3"
+      --add-flags "--wayland-text-input-version=3" \
+      --add-flags "--password-store=gnome-libsecret"
 
     # Alle drei Exec-Zeilen (Hauptaufruf + NewChat/NewCode-Actions)
     substituteInPlace $out/share/applications/com.anthropic.Claude.desktop \
